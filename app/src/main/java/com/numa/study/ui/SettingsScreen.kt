@@ -93,7 +93,7 @@ internal fun SettingsScreen(modifier: Modifier) {
                     }
                 }
             }
-            Text("numa 0.5.2", color = NumaMuted)
+            Text("numa 0.5.3", color = NumaMuted)
         }
     }
     scanned?.let { value ->

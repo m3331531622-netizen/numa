@@ -1,9 +1,8 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:fillColor="#000000"
-        android:pathData="M29,34h50a11,11 0,0 1,11 11v24a11,11 0,0 1,-11 11h-50a11,11 0,0 1,-11 -11v-24a11,11 0,0 1,11 -11z" />
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="525" android:viewportHeight="525">
+    <group android:translateX="87.5" android:translateY="87.5">
+        <path android:fillColor="#FF000000" android:pathData="M130,138 A55,55 0,0 1,240,138 Q223,141 182,162 Q150,139 130,138 Z" />
+        <path android:fillType="evenOdd" android:fillColor="#FF000000" android:pathData="M-90,172 L0,144 C49,118 67,94 105,126 C133,147 160,151 181,167 C228,149 263,116 282,118 Q295,119 319,136 Q337,118 350,127 L440,155 V440 H-90 Z M178,164 C201,178 133,179 153,191 C171,201 253,204 203,225 C146,249 59,261 91,294 C116,318 162,332 203,350 L380,440 H-70 L16,350 C32,302 34,269 94,243 C132,227 214,216 186,208 C146,198 114,195 141,183 C157,176 191,175 178,164 Z M-10,211 L22,190 C48,172 64,186 86,196 Q130,223 174,220 Q129,220 88,202 C46,180 44,183 23,196 L-10,217 Z M202,205 Q264,154 294,166 L366,196 L366,202 L301,173 Q275,160 202,205 Z" />
+    </group>
 </vector>
