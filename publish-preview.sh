@@ -9,7 +9,7 @@ tag=${1:?Pass a unique preview tag such as v0.2.0-preview.1}
 }
 repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
 [[ "$repo" == "$(gh api user --jq .login)/numa" ]] || exit 1
-./build-local.sh testDebugUnitTest assembleDebug
+./build-local.sh --offline testDebugUnitTest assembleDebug
 apk=app/build/outputs/apk/debug/app-debug.apk
 cert=$(apksigner verify --print-certs "$apk" | awk '/certificate SHA-256 digest:/ { print $NF }')
 [[ -n "$cert" && "$cert" == "$(git config --local numa.previewCertificate)" ]] || {
@@ -19,4 +19,4 @@ cert=$(apksigner verify --print-certs "$apk" | awk '/certificate SHA-256 digest:
 [[ -z $(git status --porcelain) ]] || exit 1
 git push origin HEAD:main
 commit=$(git rev-parse HEAD)
-gh release create "$tag" "$apk#Numa Android preview APK" --repo "$repo" --target "$commit" --prerelease --title "Numa $tag" --notes "$(git log -1 --format=%s)"
+gh release create "$tag" "$apk#nuumma Android preview APK" --repo "$repo" --target "$commit" --prerelease --title "nuumma $tag" --notes "$(git log -1 --format=%s)"

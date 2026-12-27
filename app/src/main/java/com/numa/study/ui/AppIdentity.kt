@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
 import androidx.core.graphics.drawable.toBitmap
 import com.numa.study.ui.theme.*
 import kotlinx.coroutines.*
@@ -24,17 +23,13 @@ import kotlinx.coroutines.*
 @Composable
 internal fun Info(message: String, color: Color = NumaMuted) {
     val source = remember { MutableInteractionSource() }
-    val hover by source.collectIsHoveredAsState()
     var open by remember { mutableStateOf(false) }
     Box(contentAlignment = Alignment.Center) {
-        IconButton(onClick = { open = true }, modifier = Modifier.size(44.dp).semantics { contentDescription = "查看说明" }.hoverable(source)) {
+        Box(Modifier.size(44.dp).semantics { contentDescription = "查看说明" }
+            .clickable(source, indication = null, role = androidx.compose.ui.semantics.Role.Button) { open = true },
+            contentAlignment = Alignment.Center) {
             Box(Modifier.size(20.dp).border(1.dp,color,CircleShape), contentAlignment = Alignment.Center) {
                 Text("i",color=color,fontSize=13.sp,lineHeight=15.sp)
-            }
-        }
-        if (hover && !open) Popup(alignment = Alignment.BottomCenter) {
-            Surface(Modifier.widthIn(max=290.dp), shape=MaterialTheme.shapes.medium, shadowElevation=5.dp) {
-                Text(message,Modifier.padding(14.dp),style=MaterialTheme.typography.bodySmall)
             }
         }
         if (open) AlertDialog(onDismissRequest={ open=false }, text={ Text(message) },

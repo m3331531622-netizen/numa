@@ -39,13 +39,14 @@ import com.numa.study.ui.theme.NumaSurface
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddNoteSheet(
+    original: com.numa.study.data.NoteEntity?,
     categories: List<String>,
     onDismiss: () -> Unit,
     onSave: (title: String, content: String, subject: String) -> Unit,
 ) {
-    var title by rememberSaveable { mutableStateOf("") }
-    var content by rememberSaveable { mutableStateOf("") }
-    var subject by rememberSaveable { mutableStateOf(categories.firstOrNull() ?: "未分类") }
+    var title by rememberSaveable { mutableStateOf(original?.title.orEmpty()) }
+    var content by rememberSaveable { mutableStateOf(original?.content.orEmpty()) }
+    var subject by rememberSaveable { mutableStateOf(original?.subject ?: categories.firstOrNull() ?: "未分类") }
     var customSubject by rememberSaveable { mutableStateOf("") }
     var creatingCategory by rememberSaveable { mutableStateOf(false) }
     val categoryChoices = (listOf("未分类") + categories.filter { it != "未分类" }).distinct()
@@ -65,7 +66,7 @@ fun AddNoteSheet(
                 .padding(start = 24.dp, end = 24.dp, bottom = 28.dp),
         ) {
             Text(
-                text = "记下刚学会的内容",
+                text = if (original != null) "编辑笔记" else "记下刚学会的内容",
                 color = NumaInk,
                 style = MaterialTheme.typography.headlineMedium,
             )
@@ -154,7 +155,7 @@ fun AddNoteSheet(
                 ),
             ) {
                 Text(
-                    text = "保存这条学习记录",
+                    text = if (original != null) "保存修改" else "保存这条学习记录",
                     fontWeight = FontWeight.SemiBold,
                 )
             }

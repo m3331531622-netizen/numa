@@ -39,11 +39,12 @@ internal fun SettingsScreen(modifier: Modifier) {
             Surface(shape = RoundedCornerShape(26.dp), color = NumaSurface) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("局域网加密同步", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                        Text("局域网加密同步", style = MaterialTheme.typography.titleMedium)
+                        Info("两台设备连接同一 Wi-Fi 并打开 nuumma 时，同步使用时间、笔记、复习记录、分类和已结束的活动。删除操作也会同步。地址变化后请解除并重新配对。")
+                        Spacer(Modifier.weight(1f))
                         Switch(checked = enabled, onCheckedChange = sync::enable,
                             colors = SwitchDefaults.colors(checkedTrackColor = NumaRed))
                     }
-                    Info("两台设备连接同一 Wi-Fi 并打开驽马时，自动交换使用时间、笔记、分类和已结束的活动。删除笔记或活动也会同步。")
                     if (enabled) {
                         Text(status, color = NumaInk)
                         if (!paired) {
@@ -53,7 +54,7 @@ internal fun SettingsScreen(modifier: Modifier) {
                                 }
                                 OutlinedButton(onClick = {
                                     scanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                                        .setPrompt("扫描另一台设备上的驽马配对码").setBeepEnabled(false))
+                                        .setPrompt("扫描另一台设备上的nuumma配对码").setBeepEnabled(false))
                                 }) { Text("扫码配对") }
                             }
                             code?.let { value ->
@@ -64,7 +65,6 @@ internal fun SettingsScreen(modifier: Modifier) {
                                 Text("两分钟内用自己的另一台设备扫描。请勿分享此码。", color = NumaMuted)
                             }
                         } else {
-                            Info("扫码端每分钟自动同步。地址变化时，请在两端解除后重新配对。")
                             if (last > 0) Text("上次同步  ${dateTime(last)}")
                         }
                     }
@@ -73,17 +73,26 @@ internal fun SettingsScreen(modifier: Modifier) {
             }
             Surface(shape = RoundedCornerShape(26.dp), color = NumaSurface) {
                 Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                    Text("本地备份与合并", style = MaterialTheme.typography.titleLarge)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("本地备份与合并", style = MaterialTheme.typography.titleMedium)
+                        Info("备份含笔记、复习记录和使用明细，请妥善保管。合并时同一笔记保留最近的修改。")
+                    }
                     TransferButtons()
                 }
             }
             Surface(shape = RoundedCornerShape(26.dp), color = NumaSurface) {
                 Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                    Text("数据分析与提醒",style=MaterialTheme.typography.titleLarge)
-                    TimeRange.entries.filter { it != TimeRange.All }.forEach { DeliveryOptions(it) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("数据分析与提醒", style = MaterialTheme.typography.titleMedium)
+                        Info("关闭后仍可手动查看。应用内提醒会在到点或下次打开时弹出。系统可能推迟通知。没有所选日期时按月末发送。")
+                    }
+                    TimeRange.entries.filter { it != TimeRange.All }.forEach {
+                        HorizontalDivider(color = NumaMuted.copy(alpha = 0.12f))
+                        DeliveryOptions(it)
+                    }
                 }
             }
-            Text("驽马 0.4.0", color = NumaMuted)
+            Text("nuumma 0.5.0", color = NumaMuted)
         }
     }
     scanned?.let { value ->

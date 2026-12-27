@@ -1,5 +1,7 @@
 package com.numa.study.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +45,7 @@ fun KnowledgeScreen(
     categories: List<CategoryEntity>,
     wide: Boolean,
     onAddNote: () -> Unit,
+    onEditNote: (NoteEntity) -> Unit,
     onDeleteNote: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -54,6 +57,7 @@ fun KnowledgeScreen(
             categories = categories,
             wide = wide,
             onBack = { showLibrary = false },
+            onEditNote = onEditNote,
             onDeleteNote = onDeleteNote,
             modifier = modifier,
         )
@@ -159,6 +163,7 @@ private fun KnowledgeHome(
                     }
                 }
             }
+            item { StudyCards(notes) }
         }
     }
 }
@@ -169,9 +174,13 @@ private fun KnowledgeLibrary(
     categories: List<CategoryEntity>,
     wide: Boolean,
     onBack: () -> Unit,
+    onEditNote: (NoteEntity) -> Unit,
     onDeleteNote: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val dao = com.numa.study.data.AppDatabase.getInstance(androidx.compose.ui.platform.LocalContext.current.applicationContext).practiceDao()
+    val events by remember(dao) { dao.observe() }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val histories = remember(events) { events.groupBy { it.noteId } }
     var selectedCategory by rememberSaveable { mutableStateOf("全部") }
     var pendingDelete by androidx.compose.runtime.remember {
         mutableStateOf<NoteEntity?>(null)
@@ -270,6 +279,8 @@ private fun KnowledgeLibrary(
                     item(key = note.id) {
                         LibraryNoteCard(
                             note = note,
+                            history = histories[note.id].orEmpty(),
+                            onEdit = { onEditNote(note) },
                             onDelete = { pendingDelete = note },
                         )
                     }
@@ -303,6 +314,8 @@ private fun KnowledgeLibrary(
 @Composable
 private fun LibraryNoteCard(
     note: NoteEntity,
+    history: List<com.numa.study.data.Practice>,
+    onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
     Surface(
@@ -325,6 +338,7 @@ private fun LibraryNoteCard(
                     )
                 }
                 Spacer(Modifier.weight(1f))
+                androidx.compose.material3.TextButton(onClick = onEdit) { Text("编辑", color = NumaRed) }
                 Surface(
                     onClick = onDelete,
                     shape = RoundedCornerShape(50),
@@ -350,6 +364,10 @@ private fun LibraryNoteCard(
                     .format(java.time.format.DateTimeFormatter.ofPattern("yyyy年M月d日 HH:mm")),
                 color = NumaMuted,
                 style = MaterialTheme.typography.bodySmall,
+            )
+            Text(
+                text = "抽过 ${history.size} 次 · 复习 ${history.count { it.reviewedAt != null }} 次",
+                color = NumaMuted, style = MaterialTheme.typography.bodySmall,
             )
             Text(
                 text = note.content,

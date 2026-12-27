@@ -71,7 +71,7 @@ fun TimeScreen(
     val first = listOfNotNull(usage.minOfOrNull { it.startMillis }, notes.minOfOrNull { it.createdAtEpochMillis },
         activities.minOfOrNull { it.startMillis }).minOrNull() ?: System.currentTimeMillis()
     val earliest = java.time.Instant.ofEpochMilli(first).atZone(ZoneId.systemDefault()).toLocalDate()
-    if (analyzing) ReportDialog(range,day,usage,notes,activities) { analyzing=false }
+    if (analyzing) ReportDialog(range,day,usage,notes) { analyzing=false }
     val (startBound, endBound) = rangeBounds(range, day)
     val screenTotal = remember(usage, startBound, endBound) { screenMillis(usage, startBound, endBound) }
     val selectedUsage = summarizeIntervals(usage, startBound, endBound)
@@ -98,7 +98,10 @@ fun TimeScreen(
         ) {
             item {
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text("时间", Modifier.weight(1f), style=MaterialTheme.typography.headlineLarge, color=NumaInk)
+                    Column(Modifier.weight(1f)) {
+                        Text("时间", style=MaterialTheme.typography.headlineLarge, color=NumaInk)
+                        Text("水滴石穿，非一日之功。冰冻三尺，非一日之寒。", color=androidx.compose.ui.graphics.Color(0xFF989898), style=MaterialTheme.typography.bodySmall)
+                    }
                     Button(onClick={analyzing=true},colors=ButtonDefaults.buttonColors(containerColor=NumaRed)) { Text("数据分析") }
                 }
             }
@@ -247,7 +250,7 @@ private fun PermissionCard(
                 color = NumaInk,
                 style = MaterialTheme.typography.titleLarge,
             )
-            Info("允许系统使用情况访问后，驽马才能读取本机前台事件。")
+            Info("允许系统使用情况访问后，nuumma才能读取本机前台事件。")
             Button(
                 onClick = onOpenSettings,
                 enabled = !refreshing,

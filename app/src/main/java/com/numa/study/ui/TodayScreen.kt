@@ -178,9 +178,9 @@ private fun TodayHeader() {
     )
     Column(Modifier.fillMaxWidth()) {
         Text(
-            text = "驽马",
+            text = "骐骥一跃，不能十步。驽马十驾，功在不舍。",
             color = NumaInk,
-            style = MaterialTheme.typography.headlineLarge,
+            style = MaterialTheme.typography.titleLarge,
         )
         Text(
             text = dateText,
@@ -232,7 +232,7 @@ private fun UsagePermissionCard(
                 color = NumaInk,
                 style = MaterialTheme.typography.titleLarge,
             )
-            Info("允许使用情况访问后，驽马会读取应用的前台事件。")
+            Info("允许使用情况访问后，nuumma会读取应用的前台事件。")
             Button(
                 onClick = onOpenSettings,
                 modifier = Modifier

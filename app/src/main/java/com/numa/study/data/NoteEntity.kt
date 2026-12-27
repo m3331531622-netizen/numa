@@ -10,5 +10,6 @@ data class NoteEntity(
     val content: String,
     val subject: String,
     val createdAtEpochMillis: Long,
+    @androidx.room.ColumnInfo(defaultValue="0") val modified: Long = 0,
 )
 

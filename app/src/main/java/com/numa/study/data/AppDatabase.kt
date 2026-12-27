@@ -11,16 +11,18 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         Removed::class,
         NoteEntity::class,
+        Practice::class,
         CategoryEntity::class,
         UsageIntervalEntity::class,
         ActivityRecordEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun removedDao(): RemovedDao
     abstract fun noteDao(): NoteDao
+    abstract fun practiceDao(): PracticeDao
     abstract fun categoryDao(): CategoryDao
     abstract fun usageIntervalDao(): UsageIntervalDao
     abstract fun activityRecordDao(): ActivityRecordDao
@@ -41,6 +43,13 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_2_3,
                         MIGRATION_3_4,
                         MIGRATION_4_5,
+                        object : Migration(6,7) {
+                            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                                db.execSQL("ALTER TABLE notes ADD COLUMN modified INTEGER NOT NULL DEFAULT 0")
+                                db.execSQL("CREATE TABLE practice (id TEXT NOT NULL PRIMARY KEY, noteId TEXT NOT NULL, drawnAt INTEGER NOT NULL, reviewedAt INTEGER, FOREIGN KEY(noteId) REFERENCES notes(id) ON DELETE CASCADE)")
+                                db.execSQL("CREATE INDEX index_practice_noteId ON practice(noteId)")
+                            }
+                        },
                         object : Migration(5, 6) {
                             override fun migrate(db: SupportSQLiteDatabase) {
                                 db.execSQL("CREATE TABLE IF NOT EXISTS removed (kind TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(kind, id))")

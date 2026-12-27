@@ -66,6 +66,7 @@ class NumaViewModel(application: Application) : AndroidViewModel(application) {
         title: String,
         content: String,
         subject: String,
+        original: NoteEntity? = null,
     ) {
         val cleanTitle = title.trim()
         val cleanContent = content.trim()
@@ -85,7 +86,9 @@ class NumaViewModel(application: Application) : AndroidViewModel(application) {
                         ),
                     )
                 }
-                noteDao.insert(
+                if (original != null) {
+                    noteDao.edit(original.id, cleanTitle, cleanContent, cleanSubject, maxOf(now, original.modified + 1))
+                } else noteDao.insert(
                     NoteEntity(
                         id = UUID.randomUUID().toString(),
                         title = cleanTitle,

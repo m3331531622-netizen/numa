@@ -43,11 +43,11 @@ internal fun rangeBounds(range: TimeRange, day: LocalDate, today: LocalDate = Lo
 
 internal data class Report(
     val duration: Long, val days: Int, val longest: Map.Entry<LocalDate, Long>?,
-    val notes: Int, val activities: Int, val activeDays: Int,
+    val notes: Int,
 )
 
 internal fun report(rows: List<UsageIntervalEntity>, start: Long, end: Long, zone: ZoneId,
-                    notes: List<NoteEntity> = emptyList(), activities: List<ActivityRecordEntity> = emptyList()): Report {
+                    notes: List<NoteEntity> = emptyList()): Report {
     val totals = sortedMapOf<LocalDate,Long>()
     var cursor = start
     for (row in rows.sortedBy { it.startMillis }) {
@@ -63,9 +63,7 @@ internal fun report(rows: List<UsageIntervalEntity>, start: Long, end: Long, zon
         }
     }
     val created = notes.filter { it.createdAtEpochMillis in start until end }
-    val writingDays = created.map { Instant.ofEpochMilli(it.createdAtEpochMillis).atZone(zone).toLocalDate() }.distinct().size
-    return Report(totals.values.sum(), totals.size, totals.maxByOrNull { it.value }, created.size,
-        activities.count { it.endMillis?.let { t -> t in start until end } == true }, writingDays)
+    return Report(totals.values.sum(), totals.size, totals.maxByOrNull { it.value }, created.size)
 }
 
 internal fun Report.lines(range: TimeRange) = buildList {
@@ -73,11 +71,8 @@ internal fun Report.lines(range: TimeRange) = buildList {
     if (range != TimeRange.Today && days > 0) {
         add("日均屏幕时间  ${formatMillis(duration / days)}")
         longest?.let { add("使用最多  ${it.key} · ${formatMillis(it.value)}") }
-        add("有屏幕记录  ${days} 天")
-        add("写笔记  ${activeDays} 天")
     }
     add("新增笔记  ${notes} 条")
-    add("完成活动  ${activities} 次")
 }
 
 internal data class Schedule(

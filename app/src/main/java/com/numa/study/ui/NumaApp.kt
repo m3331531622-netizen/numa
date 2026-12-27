@@ -67,12 +67,13 @@ fun NumaApp(viewModel: NumaViewModel) {
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val usageIntervals by viewModel.usageIntervals.collectAsStateWithLifecycle()
     val activityRecords by viewModel.activityRecords.collectAsStateWithLifecycle()
-    PendingReports(usageIntervals, notes, activityRecords)
+    PendingReports(usageIntervals, notes)
     val usageAccessGranted by viewModel.usageAccessGranted.collectAsStateWithLifecycle()
     val isRefreshingUsage by viewModel.isRefreshingUsage.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var destinationName by rememberSaveable { mutableStateOf(NumaDestination.Today.name) }
     val destination = NumaDestination.valueOf(destinationName)
+    var editing by remember { mutableStateOf<com.numa.study.data.NoteEntity?>(null) }
     var showAddNote by remember { mutableStateOf(false) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -119,9 +120,10 @@ fun NumaApp(viewModel: NumaViewModel) {
                     isRefreshingUsage = isRefreshingUsage,
                     activities = activityRecords,
                     wide = expanded,
-                    onAddNote = { showAddNote = true },
+                    onAddNote = { editing = null; showAddNote = true },
                     onRefreshUsage = viewModel::refreshUsage,
                     onOpenUsageSettings = openUsageSettings,
+                    onEditNote = { editing = it; showAddNote = true },
                     onDeleteNote = viewModel::deleteNote,
                     onAnnotateUsage = viewModel::annotateUsage,
                     onDeleteActivity = viewModel::deleteActivity,
@@ -151,9 +153,10 @@ fun NumaApp(viewModel: NumaViewModel) {
                     isRefreshingUsage = isRefreshingUsage,
                     activities = activityRecords,
                     wide = false,
-                    onAddNote = { showAddNote = true },
+                    onAddNote = { editing = null; showAddNote = true },
                     onRefreshUsage = viewModel::refreshUsage,
                     onOpenUsageSettings = openUsageSettings,
+                    onEditNote = { editing = it; showAddNote = true },
                     onDeleteNote = viewModel::deleteNote,
                     onAnnotateUsage = viewModel::annotateUsage,
                     onDeleteActivity = viewModel::deleteActivity,
@@ -168,10 +171,11 @@ fun NumaApp(viewModel: NumaViewModel) {
 
     if (showAddNote) {
         AddNoteSheet(
+            original = editing,
             categories = categories.map { it.name },
             onDismiss = { showAddNote = false },
             onSave = { title, content, subject ->
-                viewModel.addNote(title, content, subject)
+                viewModel.addNote(title, content, subject, editing)
                 showAddNote = false
             },
         )
@@ -193,6 +197,7 @@ private fun ScreenContent(
     onAddNote: () -> Unit,
     onRefreshUsage: () -> Unit,
     onOpenUsageSettings: () -> Unit,
+    onEditNote: (com.numa.study.data.NoteEntity) -> Unit,
     onDeleteNote: (String) -> Unit,
     onAnnotateUsage: (String, String, Long, Long, String, String) -> Unit,
     onDeleteActivity: (String) -> Unit,
@@ -234,6 +239,7 @@ private fun ScreenContent(
             categories = categories,
             wide = wide,
             onAddNote = onAddNote,
+            onEditNote = onEditNote,
             onDeleteNote = onDeleteNote,
             modifier = modifier,
         )
@@ -299,7 +305,7 @@ private fun NumaRail(
             modifier = Modifier.padding(bottom = 20.dp),
         ) {
             Text(
-                text = "驽",
+                text = "n",
                 color = Color.White,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,

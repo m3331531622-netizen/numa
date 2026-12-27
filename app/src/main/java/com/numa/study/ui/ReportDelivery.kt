@@ -78,7 +78,7 @@ class ReportWorker(context: Context, params: WorkerParameters): CoroutineWorker(
         try {
             runCatching { UsageRepository(ctx,db).refreshRecent() }
             val rows = normalizeIntervals(migratedRows(ctx,db.usageIntervalDao().observeAll().first()))
-            val report = report(rows,start,end,ZoneId.systemDefault(),db.noteDao().observeAll().first(),db.activityRecordDao().observeAll().first())
+            val report = report(rows,start,end,ZoneId.systemDefault(),db.noteDao().observeAll().first())
             val text = report.lines(range).joinToString("\n")
             val id = 300 + range.ordinal
             val intent = Intent(ctx,MainActivity::class.java).apply {
@@ -92,7 +92,7 @@ class ReportWorker(context: Context, params: WorkerParameters): CoroutineWorker(
             if (manager.areNotificationsEnabled() && manager.getNotificationChannel(channel).importance != NotificationManager.IMPORTANCE_NONE) {
                 manager.notify(id,Notification.Builder(ctx,channel)
                     .setSmallIcon(android.R.drawable.ic_menu_recent_history)
-                    .setContentTitle("驽马 · ${range.title(date)}")
+                    .setContentTitle("nuumma · ${range.title(date)}")
                     .setContentText(report.lines(range).first()).setStyle(Notification.BigTextStyle().bigText(text))
                     .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).setContentIntent(tap).build())
             } else prefs.edit().putLong("$range.pending",due).apply()

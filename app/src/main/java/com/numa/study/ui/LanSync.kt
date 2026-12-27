@@ -132,7 +132,7 @@ internal class LanSync(
     fun scan(raw: String) {
         if (!enabled.value || paired.value) return
         if (runCatching { Endpoint.parse(raw) }.isFailure) {
-            message.value = "请扫描驽马设置页中的配对码"
+            message.value = "请扫描nuumma设置页中的配对码"
             return
         }
         qr.value = null

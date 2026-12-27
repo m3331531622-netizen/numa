@@ -83,8 +83,7 @@ internal fun DeliveryOptions(range:TimeRange) {
     Column {
         Row(verticalAlignment=Alignment.CenterVertically) {
             Text("自动生成${range.unit}报",Modifier.weight(1f))
-            Info("关闭时仍可手动查看。仅应用内模式在到点或下次打开时弹出。系统可能推迟通知。月份没有所选日期时按月末发送。")
-            Switch(checked=s.enabled,onCheckedChange={ update(s.copy(enabled=it)) })
+            Switch(checked=s.enabled, colors=SwitchDefaults.colors(checkedTrackColor=NumaRed), onCheckedChange={ update(s.copy(enabled=it)) })
         }
         if (s.enabled) {
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -108,10 +107,10 @@ internal fun DeliveryOptions(range:TimeRange) {
 
 @Composable
 internal fun ReportDialog(range:TimeRange, day:LocalDate, usage:List<UsageIntervalEntity>,
-                          notes:List<NoteEntity>, activities:List<ActivityRecordEntity>, close:()->Unit) {
+                          notes:List<NoteEntity>, close:()->Unit) {
     val (start,end)=rangeBounds(range,day)
-    val result by produceState<Report?>(null,usage,notes,activities,start,end) {
-        value=withContext(Dispatchers.Default) { report(usage,start,end,ZoneId.systemDefault(),notes,activities) }
+    val result by produceState<Report?>(null,usage,notes,start,end) {
+        value=withContext(Dispatchers.Default) { report(usage,start,end,ZoneId.systemDefault(),notes) }
     }
     AlertDialog(onDismissRequest=close,title={Row(verticalAlignment=Alignment.CenterVertically) {
         Text("数据分析",Modifier.weight(1f))
@@ -129,7 +128,7 @@ internal fun ReportDialog(range:TimeRange, day:LocalDate, usage:List<UsageInterv
 }
 
 @Composable
-internal fun PendingReports(usage:List<UsageIntervalEntity>,notes:List<NoteEntity>,activities:List<ActivityRecordEntity>) {
+internal fun PendingReports(usage:List<UsageIntervalEntity>,notes:List<NoteEntity>) {
     val ctx=LocalContext.current
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     var show by remember { mutableStateOf<Pair<TimeRange,LocalDate>?>(null) }
@@ -142,7 +141,7 @@ internal fun PendingReports(usage:List<UsageIntervalEntity>,notes:List<NoteEntit
             }
         }
     }
-    show?.let { ReportDialog(it.first,it.second,usage,notes,activities){show=null} }
+    show?.let { ReportDialog(it.first,it.second,usage,notes){show=null} }
 }
 
 internal object ReportInbox {

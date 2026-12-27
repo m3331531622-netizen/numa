@@ -46,7 +46,6 @@ fun TransferButtons() {
         TextButton(enabled = !busy, onClick = { save.launch("numa-${System.currentTimeMillis()}.json") }) { Text("导出记录") }
         TextButton(enabled = !busy, onClick = { load.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("合并其他设备记录") }
     }
-    Info("文件含笔记、用途和应用使用明细，请妥善保管。合并会保留本机同名分类和同 ID 记录。")
 }
 
 private suspend fun exportData(context: Context, uri: Uri, db: AppDatabase) {
@@ -63,7 +62,7 @@ internal suspend fun snapshot(context: Context, db: AppDatabase, sync: Boolean =
         val activities = JSONArray()
         val usage = JSONArray()
         db.noteDao().observeAll().first().forEach {
-            notes.put(JSONArray(listOf(it.id, it.title, it.content, it.subject, it.createdAtEpochMillis)))
+            notes.put(JSONArray(listOf(it.id, it.title, it.content, it.subject, it.createdAtEpochMillis, it.modified)))
         }
         db.categoryDao().observeAll().first().forEach {
             categories.put(JSONArray(listOf(it.id, it.name, it.colorArgb, it.createdAtEpochMillis)))
@@ -75,6 +74,7 @@ internal suspend fun snapshot(context: Context, db: AppDatabase, sync: Boolean =
             if (!sync || it.deviceId == device) usage.put(JSONArray(listOf(it.deviceId, it.packageName, it.appLabel, it.startMillis, it.endMillis, it.collectedAtEpochMillis)))
         }
         JSONObject().put("format", "numa-1").put("notes",notes).put("categories",categories)
+            .put("practice", JSONArray(db.practiceDao().observe().first().map { JSONArray(listOf(it.id, it.noteId, it.drawnAt, it.reviewedAt)) }))
             .put("activities",activities).put("usage",usage)
             .apply {
                 if (sync) {
@@ -112,6 +112,15 @@ internal suspend fun mergeSnapshot(root: JSONObject, db: AppDatabase, localId: S
         }
         rows("notes").forEach {
             db.noteDao().importNew(NoteEntity(it.getString(0), it.getString(1), it.getString(2), it.getString(3), it.getLong(4)))
+            db.noteDao().edit(it.getString(0),it.getString(1),it.getString(2),it.getString(3),it.optLong(5,0L))
+        }
+        if (root.has("practice")) rows("practice").forEach {
+            val id = it.getString(0)
+            val note = it.getString(1)
+            if (db.noteDao().exists(note)) {
+                db.practiceDao().add(com.numa.study.data.Practice(id,note,it.getLong(2)))
+                if (!it.isNull(3)) db.practiceDao().review(id,it.getLong(3))
+            }
         }
         rows("activities").forEach {
             require(it.getLong(5) in 0..it.getLong(6))
