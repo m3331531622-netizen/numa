@@ -9,6 +9,7 @@ import com.numa.study.data.AppDatabase
 import com.numa.study.data.UsageStatsCollector
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import org.json.JSONObject
 import java.io.*
 import java.net.*
@@ -97,7 +98,21 @@ internal class LanSync(
         last.value = 0
     }
 
+    val isConnector get() = prefs.contains("peer")
+    private var delayedStop: Job? = null
+    private val discovery = PeerDiscovery(context)
+
+    fun leave() {
+        delayedStop?.cancel()
+        delayedStop = scope?.launch(Dispatchers.Main) {
+            delay(90000)
+            stop()
+        }
+    }
+
     fun stop() {
+        delayedStop?.cancel()
+        delayedStop = null
         scope?.cancel()
         scope = null
         qr.value = null
@@ -144,77 +159,134 @@ internal class LanSync(
     fun trigger() { wake.trySend(Unit) }
 
     fun start() {
-        if (!enabled.value || scope != null) return
+        delayedStop?.cancel()
+        delayedStop = null
+        if (!enabled.value) return
+        if (scope != null) {
+            trigger()
+            return
+        }
         val running = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         scope = running
         running.launch {
+            var failures = 0
             while (isActive) {
                 try {
                     val local = wifi()
                     val peer = pending ?: prefs.getString("peer", null)
                     when {
                         local == null -> message.value = "等待 Wi-Fi 网络"
-                        peer != null -> connect(local.first, Endpoint.parse(peer), pending != null)
+                        peer != null -> {
+                            val endpoint = Endpoint.parse(peer)
+                            if (pending != null) pairWithRetry(local.first, endpoint)
+                            else reconnect(local.first, endpoint)
+                            failures = 0
+                        }
                         paired.value || qr.value != null -> listen(local.second)
                         else -> message.value = "请选择显示配对码或扫码"
                     }
                 } catch (e: Exception) {
                     ensureActive()
                     onFailure(e)
-                    message.value = "连接未完成，请检查同一 Wi-Fi、设备地址及配对状态"
+                    failures++
+                    message.value = if (paired.value) "已配对 · 暂未连接，将自动重试。请在同一 Wi-Fi 下打开两端 numa"
+                        else "配对未完成，请检查两端 Wi-Fi 并重新扫码"
                     pending = null
                 }
-                withTimeoutOrNull(if (paired.value && prefs.contains("peer")) 60000L else 1500L) { wake.receive() }
+                val pause = when {
+                    !isConnector -> 1500L
+                    failures == 0 -> 15000L
+                    else -> 1500L shl minOf(failures - 1, 3)
+                }
+                withTimeoutOrNull(pause) { wake.receive() }
             }
         }
     }
 
-    private suspend fun listen(ip: Inet4Address) {
+    private suspend fun pairWithRetry(network: Network, peer: Endpoint) {
+        repeat(3) { attempt ->
+            try {
+                connect(network, peer, true)
+                return
+            } catch (e: IOException) {
+                currentCoroutineContext().ensureActive()
+                if (paired.value || attempt == 2 || e is javax.net.ssl.SSLException) throw e
+                delay(1000)
+                if (pending != peer.code()) return
+            }
+        }
+    }
+
+    private suspend fun reconnect(network: Network, peer: Endpoint) {
+        try {
+            connect(network, peer, false)
+        } catch (e: IOException) {
+            currentCoroutineContext().ensureActive()
+            message.value = "已配对 · 正在查找设备"
+            val ip = discovery.find(PORT, peer.ip, peer.pin) ?: throw e
+            val updated = peer.copy(ip = ip)
+            connect(network, updated, false)
+            currentCoroutineContext().ensureActive()
+            if (prefs.getString("peer", null) == peer.code())
+                prefs.edit().putString("peer", updated.code()).apply()
+        }
+    }
+
+    private suspend fun listen(ip: Inet4Address) = coroutineScope {
         val socket = tls.server.createServerSocket() as SSLServerSocket
         listener = socket
         socket.use {
             it.reuseAddress = true
             it.bind(InetSocketAddress(ip, PORT), 2)
             it.soTimeout = 3000
-            message.value = "正在等待另一台设备连接"
-            while (currentCoroutineContext().isActive && wifi()?.second == ip && (paired.value || qr.value != null)) {
-                val incoming = try { it.accept() as SSLSocket } catch (_: SocketTimeoutException) { continue }
-                connection = incoming
-                incoming.use { client ->
-                    require(client.inetAddress.isSiteLocalAddress)
-                    client.soTimeout = 15000
-                    client.startHandshake()
-                    val input = DataInputStream(client.inputStream)
-                    val output = DataOutputStream(client.outputStream)
-                    val pair = input.readBoolean()
-                    val expected = if (pair) {
-                        require(!paired.value && SystemClock.elapsedRealtime() < inviteUntil)
-                        Endpoint.parse(checkNotNull(qr.value)).key
-                    } else checkNotNull(prefs.getString("secret", null))
-                    require(MessageDigest.isEqual(input.readUTF().toByteArray(), expected.toByteArray()))
-                    currentCoroutineContext().ensureActive()
-                    if (pair) {
-                        val secret = randomToken()
-                        check(prefs.edit().putString("secret", secret).commit())
-                        paired.value = true
-                        qr.value = null
-                        output.writeUTF(secret)
-                        output.flush()
-                    }
-                    receiveRows(input)
-                    output.send(snapshot(context, db, true, device).toString())
-                    require(input.readBoolean())
-                    success()
-                }
+            message.value = if (paired.value) "已配对 · 另一台设备打开 numa 后会自动同步" else "等待扫码"
+            val advertising = launch {
+                paired.first { it }
+                discovery.advertise(PORT, tls.pin)
             }
+            try {
+                while (currentCoroutineContext().isActive && wifi()?.second == ip && (paired.value || qr.value != null)) {
+                    val incoming = try { it.accept() as SSLSocket } catch (_: SocketTimeoutException) { continue }
+                    connection = incoming
+                    incoming.use { client ->
+                        require(client.inetAddress.isSiteLocalAddress)
+                        client.soTimeout = 15000
+                        client.startHandshake()
+                        val input = DataInputStream(client.inputStream)
+                        val output = DataOutputStream(client.outputStream)
+                        val pair = input.readBoolean()
+                        val expected = if (pair) {
+                            require(!paired.value && SystemClock.elapsedRealtime() < inviteUntil)
+                            Endpoint.parse(checkNotNull(qr.value)).key
+                        } else checkNotNull(prefs.getString("secret", null))
+                        require(MessageDigest.isEqual(input.readUTF().toByteArray(), expected.toByteArray()))
+                        currentCoroutineContext().ensureActive()
+                        if (pair) {
+                            val secret = randomToken()
+                            check(prefs.edit().putString("secret", secret).commit())
+                            paired.value = true
+                            qr.value = null
+                            output.writeUTF(secret)
+                            output.flush()
+                        }
+                        message.value = "已配对 · 正在同步"
+                        receiveRows(input)
+                        output.send(snapshot(context, db, true, device).toString())
+                        require(input.readBoolean())
+                        success()
+                    }
+                }
+            } finally { advertising.cancel() }
         }
     }
 
     private suspend fun connect(network: Network, peer: Endpoint, pairing: Boolean) {
-        message.value = "正在连接配对设备"
-        network.socketFactory.createSocket().use { raw ->
+        message.value = if (pairing) "正在配对" else "已配对 · 正在同步"
+        val sameHost = cm.getLinkProperties(network)?.linkAddresses?.any { it.address.hostAddress == peer.ip } == true
+        val transport = if (sameHost) Socket() else network.socketFactory.createSocket()
+        transport.use { raw ->
             connection = raw
-            raw.connect(InetSocketAddress(peer.ip, PORT), 5000)
+            raw.connect(InetSocketAddress(peer.ip, PORT), 2500)
             raw.soTimeout = 15000
             (pinnedClient(peer.pin).createSocket(raw, peer.ip, PORT, true) as SSLSocket).use { socket ->
                 socket.soTimeout = 15000

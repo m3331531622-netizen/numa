@@ -17,7 +17,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        com.numa.study.ui.LanSync.get(this).stop()
+        com.numa.study.ui.LanSync.get(this).leave()
         super.onStop()
     }
     override fun onNewIntent(intent: android.content.Intent) {

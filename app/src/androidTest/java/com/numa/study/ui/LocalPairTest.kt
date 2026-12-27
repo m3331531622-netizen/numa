@@ -41,6 +41,15 @@ class LocalPairTest {
             assertEquals(1, b.noteDao().observeAll().first().size)
             assertEquals(1, a.activityRecordDao().observeAll().first().size)
             assertEquals(1, a.usageIntervalDao().observeAll().first().size)
+            val firstSync = host.last.value
+            host.stop()
+            phone.stop()
+            delay(500)
+            phone.start()
+            delay(2000)
+            host.start()
+            withTimeout(30000) { host.last.first { it > firstSync } }
+            assertTrue(host.paired.value && phone.paired.value)
             val before = host.last.value
             b.removedDao().add(Removed("note","one"))
             b.noteDao().delete("one")
