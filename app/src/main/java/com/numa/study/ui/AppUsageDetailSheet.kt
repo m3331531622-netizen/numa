@@ -90,7 +90,7 @@ fun AppUsageDetailSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(start = 24.dp, end = 24.dp, bottom = 30.dp),
         ) {
-            Text(appLabel, style = MaterialTheme.typography.headlineMedium)
+            AppHeading(packageName,appLabel)
             Text(
                 "前台合计 ${formatMillis(total)} · ${groups.size} 个区间\n$metrics",
                 color = NumaMuted,
@@ -209,12 +209,7 @@ fun AppUsageDetailSheet(
                     )
                 }
             } else if (session != null) {
-                Text(
-                    "先选真实区间，再拖动进度条。选区不可能超过该应用的实际前台时间。",
-                    color = NumaMuted,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(top = 18.dp),
-                )
+                Info("选择原始区间后拖动滑块。五分钟内相邻区间合并展示，间隙不计时。")
                 Row(
                     modifier = Modifier
                         .padding(top = 12.dp)

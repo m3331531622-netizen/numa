@@ -1,71 +1,104 @@
 package com.numa.study.ui
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.numa.study.data.*
-import com.numa.study.ui.theme.*
 import java.time.*
-import kotlinx.coroutines.*
+import java.time.temporal.ChronoUnit
 
-internal data class Report(val duration: Long, val days: Int, val peak: Int?, val brief: Int, val count: Int)
+internal enum class TimeRange(val label: String, val unit: String) {
+    Today("今天","日"), Week("本周","周"), Month("本月","月"), Year("今年","年"), All("全部","全部");
 
-internal fun report(rows: List<UsageIntervalEntity>, start: Long, end: Long, zone: ZoneId): Report {
-    val hours = LongArray(24)
-    val dates = mutableSetOf<LocalDate>()
+    fun start(d: LocalDate): LocalDate = when (this) {
+        Today -> d
+        Week -> d.with(DayOfWeek.MONDAY)
+        Month -> d.withDayOfMonth(1)
+        Year -> d.withDayOfYear(1)
+        All -> LocalDate.ofEpochDay(0)
+    }
+
+    fun shift(d: LocalDate, offset: Long) = when (this) {
+        Today -> d.plusDays(offset)
+        Week -> start(d).plusWeeks(offset)
+        Month -> start(d).plusMonths(offset)
+        Year -> start(d).plusYears(offset)
+        All -> d
+    }
+
+    fun title(d: LocalDate): String = when (this) {
+        Today -> d.toString()
+        Week -> "${start(d)} 至 ${start(d).plusDays(6)}"
+        Month -> "${d.year}年${d.monthValue}月"
+        Year -> "${d.year}年"
+        All -> "全部记录"
+    }
+}
+
+internal fun LocalDate.millis(zone: ZoneId) = atStartOfDay(zone).toInstant().toEpochMilli()
+
+internal fun rangeBounds(range: TimeRange, day: LocalDate, today: LocalDate = LocalDate.now(),
+                         zone: ZoneId = ZoneId.systemDefault()): Pair<Long, Long> {
+    val end = if (range == TimeRange.All) today.plusDays(1)
+        else minOf(range.shift(day,1), today.plusDays(1))
+    return range.start(day).millis(zone) to end.millis(zone)
+}
+
+internal data class Report(
+    val duration: Long, val days: Int, val longest: Map.Entry<LocalDate, Long>?,
+    val notes: Int, val activities: Int, val activeDays: Int,
+)
+
+internal fun report(rows: List<UsageIntervalEntity>, start: Long, end: Long, zone: ZoneId,
+                    notes: List<NoteEntity> = emptyList(), activities: List<ActivityRecordEntity> = emptyList()): Report {
+    val totals = sortedMapOf<LocalDate,Long>()
     var cursor = start
-    var count = 0
-    var brief = 0
     for (row in rows.sortedBy { it.startMillis }) {
         if (row.startMillis >= end) break
-        if (row.endMillis <= start || row.endMillis <= row.startMillis) continue
-        if (row.startMillis >= start) {
-            count++
-            if (row.endMillis - row.startMillis < 60000) brief++
-        }
+        if (row.endMillis <= cursor || row.endMillis <= row.startMillis) continue
         cursor = maxOf(cursor, row.startMillis)
         val until = minOf(row.endMillis, end)
         while (cursor < until) {
-            val time = Instant.ofEpochMilli(cursor).atZone(zone)
-            dates.add(time.toLocalDate())
-            val next = minOf(until, time.truncatedTo(java.time.temporal.ChronoUnit.HOURS).plusHours(1).toInstant().toEpochMilli())
-            hours[time.hour] += next - cursor
+            val date = Instant.ofEpochMilli(cursor).atZone(zone).toLocalDate()
+            val next = minOf(until, date.plusDays(1).millis(zone))
+            totals[date] = (totals[date] ?: 0L) + (next - cursor)
             cursor = next
         }
     }
-    return Report(hours.sum(), dates.size, hours.indices.maxByOrNull { hours[it] }?.takeIf { hours[it] > 0 }, brief, count)
+    val created = notes.filter { it.createdAtEpochMillis in start until end }
+    val writingDays = created.map { Instant.ofEpochMilli(it.createdAtEpochMillis).atZone(zone).toLocalDate() }.distinct().size
+    return Report(totals.values.sum(), totals.size, totals.maxByOrNull { it.value }, created.size,
+        activities.count { it.endMillis?.let { t -> t in start until end } == true }, writingDays)
 }
 
-@Composable
-internal fun InsightsCard(usage: List<UsageIntervalEntity>, activities: List<ActivityRecordEntity>, notes: List<NoteEntity>) {
-    val zone = ZoneId.systemDefault()
-    val today = LocalDate.now(zone)
-    val lines by produceState<List<String>>(emptyList(), usage, activities, notes, today) {
-        value = withContext(Dispatchers.Default) {
-            fun day(offset: Long) = today.minusDays(offset).atStartOfDay(zone).toInstant().toEpochMilli()
-            val start = day(6)
-            val end = System.currentTimeMillis()
-            val current = report(usage, start, end, zone)
-            val prior = report(usage, day(13), start, zone)
-            buildList {
-                add("近 7 天含今天 · 有记录 ${current.days} 天 · 屏幕时间 ${formatMillis(current.duration)}")
-                if (prior.days == 7 && current.days == 7) {
-                    val delta = current.duration - prior.duration
-                    add(if (delta == 0L) "与前 7 天持平" else "较前 7 天" + (if (delta > 0) "增加 " else "减少 ") + formatMillis(kotlin.math.abs(delta)))
-                } else add("前 7 天有记录 ${prior.days} 天，覆盖不足时暂不比较")
-                current.peak?.let { add("累计使用最多的时段  %02d:00 – %02d:00".format(it, it + 1)) }
-                if (current.count > 0) add("短于 1 分钟的前台区间  ${current.brief} / ${current.count}（${current.brief * 100L / current.count}%）")
-                add("新增笔记 ${notes.count { it.createdAtEpochMillis in start..end }} 条 · 已结束活动 ${activities.count { it.endMillis?.let { t -> t in start..end } == true }} 条")
-            }
-        }
+internal fun Report.lines(range: TimeRange) = buildList {
+    add("屏幕时间  ${if (days == 0) "暂无记录" else formatMillis(duration)}")
+    if (range != TimeRange.Today && days > 0) {
+        add("日均屏幕时间  ${formatMillis(duration / days)}")
+        longest?.let { add("使用最多  ${it.key} · ${formatMillis(it.value)}") }
+        add("有屏幕记录  ${days} 天")
+        add("写笔记  ${activeDays} 天")
     }
-    Surface(shape = RoundedCornerShape(24.dp), color = NumaSurface) {
-        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("近 7 天回顾", style = MaterialTheme.typography.titleLarge)
-            lines.forEach { Text(it, color = NumaInk) }
+    add("新增笔记  ${notes} 条")
+    add("完成活动  ${activities} 次")
+}
+
+internal data class Schedule(
+    val enabled: Boolean = false, val notify: Boolean = false, val hour: Int = 20,
+    val minute: Int = 0, val weekday: Int = 7, val monthDay: Int = 31, val month: Int = 12,
+)
+
+internal fun Schedule.next(range: TimeRange, now: ZonedDateTime): ZonedDateTime {
+    var anchor = range.start(now.toLocalDate())
+    require(range != TimeRange.All)
+    while (true) {
+        val date = when (range) {
+            TimeRange.Week -> anchor.plusDays(weekday - 1L)
+            TimeRange.Month, TimeRange.Year -> {
+                val first = if (range == TimeRange.Year) anchor.withMonth(month) else anchor
+                first.withDayOfMonth(minOf(monthDay, first.lengthOfMonth()))
+            }
+            else -> anchor
         }
+        val candidate = date.atTime(hour,minute).atZone(now.zone)
+        if (candidate > now) return candidate
+        anchor = range.shift(anchor,1)
     }
 }

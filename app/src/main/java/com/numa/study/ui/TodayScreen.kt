@@ -209,9 +209,9 @@ private fun UsageArea(
             )
         } else {
             UsageHero(totalMillis = totalMillis, usage = usage, refreshing = refreshing, onRefresh = onRefresh)
-            if (usage.isNotEmpty()) {
-                UsageSection(usage, onAppClick)
-            }
+            val visible = usage.visibleApps()
+            if (visible.isNotEmpty()) UsageSection(visible,onAppClick)
+            if (visible.size < usage.size) HiddenAppsNote()
         }
     }
 }
@@ -232,12 +232,7 @@ private fun UsagePermissionCard(
                 color = NumaInk,
                 style = MaterialTheme.typography.titleLarge,
             )
-            Text(
-                text = "开启系统的“使用情况访问”后，驽马会读取应用进入前台的时长。不会读取屏幕内容、文字或键盘输入，也不会把后台播放音频算作使用时间。",
-                color = NumaMuted,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 9.dp),
-            )
+            Info("允许使用情况访问后，驽马会读取应用的前台事件。")
             Button(
                 onClick = onOpenSettings,
                 modifier = Modifier
@@ -305,22 +300,7 @@ private fun UsageHero(
                 style = MaterialTheme.typography.displayLarge,
                 modifier = Modifier.padding(top = 18.dp),
             )
-            Text(
-                text = "由应用界面进入、暂停和退出事件统计",
-                color = Color.White.copy(alpha = 0.80f),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            Text(
-                text = if (usage.isEmpty()) {
-                    "今天还没有记录到前台应用，稍后可以刷新。"
-                } else {
-                    "今天记录到 ${usage.size} 个真正显示过界面的应用；后台服务不计时。"
-                },
-                color = Color.White.copy(alpha = 0.72f),
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(top = 18.dp),
-            )
+            Info("按前台事件估算屏幕时间，重叠时段只计一次。",Color.White)
         }
     }
 }
@@ -333,7 +313,7 @@ private fun UsageSection(
     Column {
         SectionTitle(
             title = "今天用了什么",
-            caption = "真实读取 · 按应用列出",
+            caption = "点击应用查看使用时间，或修改显示名称。",
         )
         Surface(
             shape = RoundedCornerShape(28.dp),
@@ -363,14 +343,7 @@ private fun UsageRow(
     item: AppUsageSummary,
     onClick: () -> Unit,
 ) {
-    val colors = listOf(
-        Color(0xFFFCE3E2),
-        Color(0xFFFFECDC),
-        Color(0xFFE3F0E8),
-        Color(0xFFE9E6F4),
-        Color(0xFFF0ECE8),
-    )
-    val initial = item.appLabel.firstOrNull()?.toString() ?: "应"
+    val name = appName(item.packageName,item.appLabel)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -378,33 +351,20 @@ private fun UsageRow(
             .padding(vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .background(colors[(item.packageName.hashCode() and Int.MAX_VALUE) % colors.size], RoundedCornerShape(14.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(initial, color = NumaInk, fontWeight = FontWeight.Bold)
-        }
+        AppIcon(item.packageName,name)
         Column(
             modifier = Modifier
                 .weight(1f)
                 .padding(horizontal = 12.dp),
         ) {
             Text(
-                text = item.appLabel,
+                text = name,
                 color = NumaInk,
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = "本机 · ${item.packageName}",
-                color = NumaMuted,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+
         }
         Text(
             text = formatMillis(item.foregroundMillis),
@@ -427,12 +387,7 @@ private fun MemoryPrompt(onAddNote: () -> Unit) {
                 color = NumaInk,
                 style = MaterialTheme.typography.titleLarge,
             )
-            Text(
-                text = "写清标题和来龙去脉。分类随时可以新建，不必先把知识塞进固定盒子。",
-                color = NumaMuted,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 6.dp, bottom = 18.dp),
-            )
+            Info("可以为笔记新建分类。")
             Button(
                 onClick = onAddNote,
                 shape = RoundedCornerShape(20.dp),
@@ -545,11 +500,7 @@ internal fun SectionTitle(
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.weight(1f),
         )
-        Text(
-            text = caption,
-            color = NumaMuted,
-            style = MaterialTheme.typography.labelMedium,
-        )
+        if (caption.startsWith("点击")) Info(caption) else Text(caption,color=NumaMuted,style=MaterialTheme.typography.labelMedium)
     }
 }
 

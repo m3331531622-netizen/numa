@@ -43,3 +43,5 @@ internal fun usageSegments(usage: List<AppUsageSummary>, limit: Int): List<AppUs
         foregroundMillis = others.sumOf { it.foregroundMillis },
     )
 }
+
+internal fun List<AppUsageSummary>.visibleApps() = filter { it.foregroundMillis >= 60_000L }

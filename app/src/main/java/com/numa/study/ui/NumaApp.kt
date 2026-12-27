@@ -67,6 +67,7 @@ fun NumaApp(viewModel: NumaViewModel) {
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val usageIntervals by viewModel.usageIntervals.collectAsStateWithLifecycle()
     val activityRecords by viewModel.activityRecords.collectAsStateWithLifecycle()
+    PendingReports(usageIntervals, notes, activityRecords)
     val usageAccessGranted by viewModel.usageAccessGranted.collectAsStateWithLifecycle()
     val isRefreshingUsage by viewModel.isRefreshingUsage.collectAsStateWithLifecycle()
     val context = LocalContext.current

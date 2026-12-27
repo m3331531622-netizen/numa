@@ -44,14 +44,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.delay
 
-private enum class TimeRange(val label: String) {
-    Today("今天"),
-    Week("本周"),
-    Month("本月"),
-    Year("今年"),
-    All("全部"),
-}
-
 @Composable
 fun TimeScreen(
     notes: List<com.numa.study.data.NoteEntity>,
@@ -68,14 +60,22 @@ fun TimeScreen(
 ) {
     var rangeName by rememberSaveable { mutableStateOf(TimeRange.Today.name) }
     var historyDay by rememberSaveable { mutableStateOf<String?>(null) }
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val day = historyDay?.let { LocalDate.parse(it) } ?: LocalDate.now()
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    LaunchedEffect(Unit) {
+        while (true) { delay(30000); today = LocalDate.now() }
+    }
     val range = TimeRange.valueOf(rangeName)
-    val label = historyDay ?: range.label
+    val day = historyDay?.let { LocalDate.parse(it) } ?: today
+    var analyzing by remember { mutableStateOf(false) }
+    val label = if (range.start(day) == range.start(today)) range.label else range.title(day)
+    val first = listOfNotNull(usage.minOfOrNull { it.startMillis }, notes.minOfOrNull { it.createdAtEpochMillis },
+        activities.minOfOrNull { it.startMillis }).minOrNull() ?: System.currentTimeMillis()
+    val earliest = java.time.Instant.ofEpochMilli(first).atZone(ZoneId.systemDefault()).toLocalDate()
+    if (analyzing) ReportDialog(range,day,usage,notes,activities) { analyzing=false }
     val (startBound, endBound) = rangeBounds(range, day)
     val screenTotal = remember(usage, startBound, endBound) { screenMillis(usage, startBound, endBound) }
     val selectedUsage = summarizeIntervals(usage, startBound, endBound)
-    val rangeDays = coverageDays(range, usage)
+    val visibleUsage = selectedUsage.visibleApps()
     val savedDays = matchingDays(usage, range, day)
     val rangeActivities = activitiesForRange(activities, range, day)
     var selectedPackage by remember { mutableStateOf<String?>(null) }
@@ -97,18 +97,9 @@ fun TimeScreen(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             item {
-                Column {
-                    Text(
-                        text = "时间",
-                        color = NumaInk,
-                        style = MaterialTheme.typography.headlineLarge,
-                    )
-                    Text(
-                        text = "看清时间去了哪里，不急着给它打分。",
-                        color = NumaMuted,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text("时间", Modifier.weight(1f), style=MaterialTheme.typography.headlineLarge, color=NumaInk)
+                    Button(onClick={analyzing=true},colors=ButtonDefaults.buttonColors(containerColor=NumaRed)) { Text("数据分析") }
                 }
             }
             item {
@@ -117,22 +108,12 @@ fun TimeScreen(
                     onSelect = { historyDay = null; rangeName = it.name },
                 )
             }
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.TextButton(onClick = {
-                        val picker = android.app.DatePickerDialog(context, { _, year, month, date ->
-                            historyDay = LocalDate.of(year, month + 1, date).toString()
-                            rangeName = TimeRange.Today.name
-                        }, day.year, day.monthValue - 1, day.dayOfMonth)
-                        picker.datePicker.maxDate = System.currentTimeMillis()
-                        picker.show()
-                    }) { Text(historyDay ?: "查看指定日期") }
-                    if (historyDay != null) {
-                        androidx.compose.material3.TextButton(onClick = { historyDay = null }) { Text("回到今天") }
-                    }
+            if (range != TimeRange.All) item {
+                PeriodChooser(range,day,today,earliest) { chosen ->
+                    historyDay = if (range.start(chosen)==range.start(today)) null else range.start(chosen).toString()
+                    selectedPackage = null
                 }
             }
-            item { InsightsCard(usage, activities, notes) }
             if (!usageAccessGranted && usage.isEmpty()) {
                 item {
                     PermissionCard(
@@ -146,23 +127,25 @@ fun TimeScreen(
                         period = label,
                         usage = selectedUsage,
                         screenTotal = screenTotal,
-                        expectedDays = rangeDays,
+                        showAverage = range != TimeRange.Today,
                         savedDays = savedDays,
                         refreshing = isRefreshingUsage,
                         onRefresh = onRefreshUsage,
                     )
                 }
-                if (selectedUsage.isNotEmpty()) {
-                    item { DistributionCard(selectedUsage) }
+                if (selectedUsage.isEmpty()) item { Text("这段时间暂无应用记录",color=NumaMuted) }
+                if (visibleUsage.isNotEmpty()) {
+                    item { DistributionCard(visibleUsage) }
                     item {
                         AppBreakdownCard(
-                            selectedUsage,
+                            visibleUsage,
                             rangeActivities,
                             onAppClick = { selectedPackage = it.packageName },
                         )
                     }
                 }
             }
+            if (selectedUsage.size > visibleUsage.size) item { HiddenAppsNote() }
             if (rangeActivities.isNotEmpty()) {
                 item {
                     ActivityRecordsCard(
@@ -172,7 +155,7 @@ fun TimeScreen(
                     )
                 }
             }
-            item { MetricExplanation() }
+
         }
     }
 
@@ -264,12 +247,7 @@ private fun PermissionCard(
                 color = NumaInk,
                 style = MaterialTheme.typography.titleLarge,
             )
-            Text(
-                text = "授权以后才能读取本机各应用的真实前台时长。驽马只读取时长和应用名称。",
-                color = NumaMuted,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 8.dp, bottom = 18.dp),
-            )
+            Info("允许系统使用情况访问后，驽马才能读取本机前台事件。")
             Button(
                 onClick = onOpenSettings,
                 enabled = !refreshing,
@@ -288,7 +266,7 @@ private fun RangeOverview(
     period: String,
     usage: List<AppUsageSummary>,
     screenTotal: Long,
-    expectedDays: Int,
+    showAverage: Boolean,
     savedDays: Int,
     refreshing: Boolean,
     onRefresh: () -> Unit,
@@ -303,7 +281,7 @@ private fun RangeOverview(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "${period}屏幕时间（重叠时段只计一次）",
+                        text = "${period} · 屏幕时间",
                         color = NumaMuted,
                         style = MaterialTheme.typography.labelLarge,
                     )
@@ -314,6 +292,7 @@ private fun RangeOverview(
                         modifier = Modifier.padding(top = 5.dp),
                     )
                 }
+                Info("屏幕时间会合并分屏或跨设备重叠的时段。各应用时长分别累计。日均按有屏幕记录的日期计算。")
                 Surface(
                     onClick = onRefresh,
                     enabled = !refreshing,
@@ -329,25 +308,14 @@ private fun RangeOverview(
                 }
             }
             Text("各应用时长合计 ${formatMillis(total)}", color = NumaMuted)
-            if (expectedDays > 1 && savedDays > 0) {
+            if (showAverage && savedDays > 0) {
                 Text(
                     text = "有记录日均 ${formatMillis(screenTotal / savedDays)}",
                     color = NumaMuted,
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            Text(
-                text = "统计口径 $expectedDays 天 · 有实际应用记录 $savedDays 天 · 尚无数据 ${(expectedDays - savedDays).coerceAtLeast(0)} 天",
-                color = NumaMuted,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-            Text(
-                text = "“尚无数据”不等于零使用。系统通常只保留最近几天事件，缺失的日期不会用假数字补齐。",
-                color = NumaMuted,
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(top = 6.dp),
-            )
+
         }
     }
 }
@@ -370,17 +338,10 @@ private fun DistributionCard(usage: List<AppUsageSummary>) {
         shadowElevation = 2.dp,
     ) {
         Column(Modifier.padding(20.dp)) {
-            Text(
-                text = "时间分布",
-                color = NumaInk,
-                style = MaterialTheme.typography.titleLarge,
-            )
-            Text(
-                text = "按各应用前台时长合计计算占比，图例顺序与色条从左到右一致",
-                color = NumaMuted,
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(top = 3.dp, bottom = 18.dp),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("时间分布", color = NumaInk, style = MaterialTheme.typography.titleLarge)
+                Info("按显示的应用前台时长计算占比，图例顺序与色条从左到右一致。")
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -405,8 +366,9 @@ private fun DistributionCard(usage: List<AppUsageSummary>) {
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Box(Modifier.size(14.dp).background(palette[index], RoundedCornerShape(4.dp)))
+                    if (item.packageName.isNotEmpty()) AppIcon(item.packageName,appName(item.packageName,item.appLabel),true)
                     Text(
-                        text = item.appLabel,
+                        text = appName(item.packageName,item.appLabel),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.bodyMedium,
                         color = NumaInk,
@@ -434,17 +396,10 @@ private fun AppBreakdownCard(
         shadowElevation = 2.dp,
     ) {
         Column(Modifier.padding(20.dp)) {
-            Text(
-                text = "应用明细",
-                color = NumaInk,
-                style = MaterialTheme.typography.titleLarge,
-            )
-            Text(
-                text = "点击应用查看使用区间和用途记录",
-                color = NumaMuted,
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(top = 3.dp, bottom = 8.dp),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("应用明细", color = NumaInk, style = MaterialTheme.typography.titleLarge)
+                Info("点击应用可查看区间、改名或记录用途。打开次数根据前台事件估算。")
+            }
             usage.forEachIndexed { index, item ->
                 val annotations = activities.filter {
                     it.packageName == item.packageName && it.endMillis != null
@@ -456,9 +411,10 @@ private fun AppBreakdownCard(
                         .padding(vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f)) {
+                    AppIcon(item.packageName,appName(item.packageName,item.appLabel))
+                    Column(Modifier.weight(1f).padding(start=10.dp)) {
                         Text(
-                            text = item.appLabel,
+                            text = appName(item.packageName,item.appLabel),
                             color = NumaInk,
                             style = MaterialTheme.typography.titleMedium,
                         )
@@ -591,8 +547,9 @@ private fun ActivityRecordsCard(
                 ) {
                     Column(Modifier.padding(17.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            record.packageName?.let { AppIcon(it,appName(it,record.appLabel),true) }
                             Text(
-                                "${record.purpose} · ${record.appLabel}",
+                                "${record.purpose} · ${appName(record.packageName.orEmpty(),record.appLabel)}",
                                 color = NumaRed,
                                 style = MaterialTheme.typography.labelLarge,
                                 modifier = Modifier.weight(1f),
@@ -683,45 +640,6 @@ private fun matchingDays(
         .toInt()
 }
 
-private fun rangeBounds(
-    range: TimeRange,
-    day: LocalDate,
-): Pair<Long, Long> {
-    val zone = ZoneId.systemDefault()
-    val today = day
-    val firstDay = when (range) {
-        TimeRange.Today -> today
-        TimeRange.Week -> today.with(java.time.DayOfWeek.MONDAY)
-        TimeRange.Month -> today.withDayOfMonth(1)
-        TimeRange.Year -> today.withDayOfYear(1)
-        TimeRange.All -> LocalDate.ofEpochDay(0)
-    }
-    val end = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-    return firstDay.atStartOfDay(zone).toInstant().toEpochMilli() to end
-}
-
-private fun coverageDays(
-    range: TimeRange,
-    usage: List<UsageIntervalEntity>,
-): Int = when (range) {
-    TimeRange.Today -> 1
-    TimeRange.Week -> LocalDate.now().dayOfWeek.value
-    TimeRange.Month -> LocalDate.now().dayOfMonth
-    TimeRange.Year -> LocalDate.now().dayOfYear
-    TimeRange.All -> {
-        val zone = ZoneId.systemDefault()
-        val first = usage.minOfOrNull { it.startMillis }
-        if (first == null) {
-            0
-        } else {
-            val firstDate = java.time.Instant.ofEpochMilli(first).atZone(zone).toLocalDate()
-            (java.time.temporal.ChronoUnit.DAYS.between(firstDate, LocalDate.now(zone)) + 1)
-                .coerceAtLeast(1)
-                .toInt()
-        }
-    }
-}
-
 private fun activitiesForRange(
     activities: List<ActivityRecordEntity>,
     range: TimeRange,
@@ -732,28 +650,5 @@ private fun activitiesForRange(
     return activities.filter {
         val activityEnd = it.endMillis ?: now
         activityEnd > start && it.startMillis < end
-    }
-}
-
-@Composable
-private fun MetricExplanation() {
-    Row(
-        modifier = Modifier.padding(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            text = "i",
-            color = NumaRed,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier
-                .background(Color(0xFFFFE8E6), RoundedCornerShape(50))
-                .padding(horizontal = 11.dp, vertical = 7.dp),
-        )
-        Text(
-            text = "按系统前台事件估算。日均按有记录的日期计算。跨设备或分屏同时使用时，屏幕时间只计一次，应用合计分别累加。打开次数按前台区间估算。",
-            color = NumaMuted,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f),
-        )
     }
 }

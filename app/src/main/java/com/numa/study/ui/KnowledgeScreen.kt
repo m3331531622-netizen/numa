@@ -99,37 +99,6 @@ private fun KnowledgeHome(
                         color = NumaInk,
                         style = MaterialTheme.typography.headlineLarge,
                     )
-                    Text(
-                        text = "重要的时候记下，需要的时候再找到。",
-                        color = NumaMuted,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-            }
-            item {
-                Surface(
-                    shape = RoundedCornerShape(30.dp),
-                    color = NumaSurface,
-                    shadowElevation = 2.dp,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                    ) {
-                        Text(
-                            text = "到期复习",
-                            color = NumaInk,
-                            style = MaterialTheme.typography.titleLarge,
-                        )
-                        Text(
-                            text = "当前还没有制作知识卡片。知识卡片功能接入以后，这里只显示真正到期的内容，不再填充演示题。",
-                            color = NumaMuted,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(top = 9.dp),
-                        )
-                    }
                 }
             }
             item {
@@ -150,11 +119,7 @@ private fun KnowledgeHome(
                                 color = NumaInk,
                                 style = MaterialTheme.typography.titleMedium,
                             )
-                            Text(
-                                text = "标题、详细说明和自定义分类",
-                                color = NumaMuted,
-                                style = MaterialTheme.typography.labelMedium,
-                            )
+                            Info("笔记可以填写标题、详细说明和自定义分类。")
                         }
                         Text("记一笔", color = NumaRed, style = MaterialTheme.typography.labelLarge)
                     }

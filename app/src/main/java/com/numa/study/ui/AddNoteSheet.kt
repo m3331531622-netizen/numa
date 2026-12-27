@@ -69,12 +69,7 @@ fun AddNoteSheet(
                 color = NumaInk,
                 style = MaterialTheme.typography.headlineMedium,
             )
-            Text(
-                text = "先给它一个标题，再写下真正理解了的部分。",
-                color = NumaMuted,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 6.dp, bottom = 18.dp),
-            )
+            Info("填写标题、内容和分类，保存后可以在知识库中查看。")
 
             OutlinedTextField(
                 value = title,

@@ -43,7 +43,7 @@ internal fun SettingsScreen(modifier: Modifier) {
                         Switch(checked = enabled, onCheckedChange = sync::enable,
                             colors = SwitchDefaults.colors(checkedTrackColor = NumaRed))
                     }
-                    Text("两台设备连接同一 Wi-Fi 并打开驽马时，自动交换使用时间、笔记、分类和已结束的活动。删除笔记或活动也会同步。", color = NumaMuted)
+                    Info("两台设备连接同一 Wi-Fi 并打开驽马时，自动交换使用时间、笔记、分类和已结束的活动。删除笔记或活动也会同步。")
                     if (enabled) {
                         Text(status, color = NumaInk)
                         if (!paired) {
@@ -64,7 +64,7 @@ internal fun SettingsScreen(modifier: Modifier) {
                                 Text("两分钟内用自己的另一台设备扫描。请勿分享此码。", color = NumaMuted)
                             }
                         } else {
-                            Text("已配对 · 扫码端每分钟自动同步。地址变化时，请在两端解除后重新配对。", color = NumaMuted)
+                            Info("扫码端每分钟自动同步。地址变化时，请在两端解除后重新配对。")
                             if (last > 0) Text("上次同步  ${dateTime(last)}")
                         }
                     }
@@ -77,7 +77,13 @@ internal fun SettingsScreen(modifier: Modifier) {
                     TransferButtons()
                 }
             }
-            Text("驽马 0.3.0 · 统计分析在本机完成", color = NumaMuted)
+            Surface(shape = RoundedCornerShape(26.dp), color = NumaSurface) {
+                Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                    Text("数据分析与提醒",style=MaterialTheme.typography.titleLarge)
+                    TimeRange.entries.filter { it != TimeRange.All }.forEach { DeliveryOptions(it) }
+                }
+            }
+            Text("驽马 0.4.0", color = NumaMuted)
         }
     }
     scanned?.let { value ->

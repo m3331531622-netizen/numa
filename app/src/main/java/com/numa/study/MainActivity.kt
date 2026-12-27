@@ -20,8 +20,13 @@ class MainActivity : ComponentActivity() {
         com.numa.study.ui.LanSync.get(this).stop()
         super.onStop()
     }
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        com.numa.study.ui.ReportInbox.consume(intent)
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.numa.study.ui.ReportInbox.consume(intent)
         UsageSyncWorker.schedule(applicationContext)
         enableEdgeToEdge()
         setContent {

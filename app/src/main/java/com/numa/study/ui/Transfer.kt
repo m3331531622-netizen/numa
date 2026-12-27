@@ -46,7 +46,7 @@ fun TransferButtons() {
         TextButton(enabled = !busy, onClick = { save.launch("numa-${System.currentTimeMillis()}.json") }) { Text("导出记录") }
         TextButton(enabled = !busy, onClick = { load.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("合并其他设备记录") }
     }
-    Text("文件含笔记、用途和应用使用明细，请妥善保管。合并会保留本机同名分类和同 ID 记录。", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+    Info("文件含笔记、用途和应用使用明细，请妥善保管。合并会保留本机同名分类和同 ID 记录。")
 }
 
 private suspend fun exportData(context: Context, uri: Uri, db: AppDatabase) {

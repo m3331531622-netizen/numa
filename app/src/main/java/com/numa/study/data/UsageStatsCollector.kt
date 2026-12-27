@@ -37,63 +37,32 @@ class UsageStatsCollector(private val context: Context) {
             .toEpochMilli()
         // A session may have begun before midnight. Read one extra day and clip it.
         val queryStart = (windowStart - 24 * 60 * 60 * 1000L).coerceAtLeast(0)
-        val closed = mutableListOf<RawInterval>()
-        val active = mutableMapOf<ActivityKey, ActiveActivity>()
+        val timeline = ForegroundTimeline()
         val home = homeActivities()
-
         val events = usageStatsManager.queryEvents(queryStart, now) ?: return emptyList()
         val event = UsageEvents.Event()
-        var interactive = true
-        var locked = false
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-
+            val key = ActivityKey(event.packageName.orEmpty(), event.className.orEmpty())
+            val time = event.timeStamp
             when (event.eventType) {
-                UsageEvents.Event.SCREEN_INTERACTIVE -> interactive = true
-                UsageEvents.Event.KEYGUARD_HIDDEN -> locked = false
-                UsageEvents.Event.KEYGUARD_SHOWN -> {
-                    locked = true
-                    closeAll(active, event.timeStamp, closed)
-                }
-                UsageEvents.Event.SCREEN_NON_INTERACTIVE,
-                UsageEvents.Event.DEVICE_SHUTDOWN,
-                -> {
-                    interactive = false
-                    closeAll(active, event.timeStamp, closed)
-                }
-
-                UsageEvents.Event.ACTIVITY_RESUMED,
-                -> {
-                    if (ActivityKey(event.packageName.orEmpty(), event.className.orEmpty()) in home.activities) {
-                        closeAll(active, event.timeStamp, closed)
-                    }
-                    if (interactive && !locked && !ignored(event, home)) {
-                        val key = ActivityKey(event.packageName, event.className.orEmpty())
-                        active.putIfAbsent(key, ActiveActivity(event.packageName, event.timeStamp))
+                UsageEvents.Event.SCREEN_INTERACTIVE -> timeline.screen(true, time)
+                UsageEvents.Event.SCREEN_NON_INTERACTIVE -> timeline.screen(false, time)
+                UsageEvents.Event.KEYGUARD_SHOWN -> timeline.keyguard(true, time)
+                UsageEvents.Event.KEYGUARD_HIDDEN -> timeline.keyguard(false, time)
+                UsageEvents.Event.DEVICE_SHUTDOWN, UsageEvents.Event.DEVICE_STARTUP -> timeline.reset(time)
+                UsageEvents.Event.ACTIVITY_RESUMED -> {
+                    if (key in home.activities || key.className.isEmpty() && key.packageName in home.packages) {
+                        timeline.reset(time)
+                    } else if (!ignored(event, home)) {
+                        timeline.resume(key,time)
                     }
                 }
-
-                UsageEvents.Event.ACTIVITY_PAUSED,
-                UsageEvents.Event.ACTIVITY_STOPPED,
-                -> {
-                    val key = ActivityKey(event.packageName, event.className.orEmpty())
-                    active.remove(key)?.let { session ->
-                        closed += RawInterval(session.packageName, session.startMillis, event.timeStamp)
-                    }
-                    if (
-                        event.eventType == UsageEvents.Event.ACTIVITY_PAUSED &&
-                        event.className.isNullOrEmpty()
-                    ) {
-                        closePackage(active, event.packageName, event.timeStamp, closed)
-                    }
-                }
+                UsageEvents.Event.ACTIVITY_PAUSED -> timeline.pause(key,time)
+                UsageEvents.Event.ACTIVITY_STOPPED -> timeline.stop(key,time)
             }
         }
-
-        // The currently visible app has no end event yet. Store its partial interval;
-        // a later scan replaces this rolling window with the final end time.
-        closeAll(active, now, closed)
-
+        val closed = timeline.finish(now)
         val clipped = closed.mapNotNull { interval ->
             val start = maxOf(interval.startMillis, windowStart)
             val end = minOf(interval.endMillis, now)
@@ -107,11 +76,12 @@ class UsageStatsCollector(private val context: Context) {
         return clipped
             .groupBy { it.packageName }
             .flatMap { (packageName, packageIntervals) ->
+                val resolvedLabel = applicationLabel(packageName)
                 mergePackageIntervals(packageIntervals).map { interval ->
                     UsageIntervalEntity(
                         deviceId = deviceId,
                         packageName = packageName,
-                        appLabel = applicationLabel(packageName),
+                        appLabel = resolvedLabel,
                         startMillis = interval.startMillis,
                         endMillis = interval.endMillis,
                         collectedAtEpochMillis = collectedAt,
@@ -132,39 +102,9 @@ class UsageStatsCollector(private val context: Context) {
             packageName == context.packageName ||
             packageName == "com.numa.study" ||
             packageName == "com.android.systemui" ||
-            packageName == "com.xiaomi.market" ||
             packageName == "com.miui.securitycenter" ||
             activityKey in home.activities ||
             (className.isBlank() && packageName in home.packages)
-    }
-
-    private fun closeAll(
-        active: MutableMap<ActivityKey, ActiveActivity>,
-        endMillis: Long,
-        closed: MutableList<RawInterval>,
-    ) {
-        active.values.forEach { session ->
-            if (endMillis > session.startMillis) {
-                closed += RawInterval(session.packageName, session.startMillis, endMillis)
-            }
-        }
-        active.clear()
-    }
-
-    private fun closePackage(
-        active: MutableMap<ActivityKey, ActiveActivity>,
-        packageName: String,
-        endMillis: Long,
-        closed: MutableList<RawInterval>,
-    ) {
-        val keys = active.keys.filter { it.packageName == packageName }
-        keys.forEach { key ->
-            active.remove(key)?.let { session ->
-                if (endMillis > session.startMillis) {
-                    closed += RawInterval(packageName, session.startMillis, endMillis)
-                }
-            }
-        }
     }
 
     private fun mergePackageIntervals(intervals: List<RawInterval>): List<RawInterval> {
@@ -214,22 +154,6 @@ class UsageStatsCollector(private val context: Context) {
         }.toSet()
         return HomeActivities(packages, activities)
     }
-
-    private data class ActivityKey(
-        val packageName: String,
-        val className: String,
-    )
-
-    private data class ActiveActivity(
-        val packageName: String,
-        val startMillis: Long,
-    )
-
-    private data class RawInterval(
-        val packageName: String,
-        val startMillis: Long,
-        val endMillis: Long,
-    )
 
     private data class HomeActivities(
         val packages: Set<String>,
