@@ -250,7 +250,7 @@ private fun PermissionCard(
                 color = NumaInk,
                 style = MaterialTheme.typography.titleLarge,
             )
-            Info("允许系统使用情况访问后，nuumma才能读取本机前台事件。")
+            Info("允许系统使用情况访问后，numa才能读取本机前台事件。")
             Button(
                 onClick = onOpenSettings,
                 enabled = !refreshing,

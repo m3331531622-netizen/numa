@@ -40,7 +40,7 @@ internal fun SettingsScreen(modifier: Modifier) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("局域网加密同步", style = MaterialTheme.typography.titleMedium)
-                        Info("两台设备连接同一 Wi-Fi 并打开 nuumma 时，同步使用时间、笔记、复习记录、分类和已结束的活动。删除操作也会同步。地址变化后请解除并重新配对。")
+                        Info("两台设备连接同一 Wi-Fi 并打开 numa 时，同步使用时间、笔记、复习记录、分类和已结束的活动。删除操作也会同步。地址变化后请解除并重新配对。")
                         Spacer(Modifier.weight(1f))
                         Switch(checked = enabled, onCheckedChange = sync::enable,
                             colors = SwitchDefaults.colors(checkedTrackColor = NumaRed))
@@ -54,7 +54,7 @@ internal fun SettingsScreen(modifier: Modifier) {
                                 }
                                 OutlinedButton(onClick = {
                                     scanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                                        .setPrompt("扫描另一台设备上的nuumma配对码").setBeepEnabled(false))
+                                        .setPrompt("扫描另一台设备上的numa配对码").setBeepEnabled(false))
                                 }) { Text("扫码配对") }
                             }
                             code?.let { value ->
@@ -92,7 +92,7 @@ internal fun SettingsScreen(modifier: Modifier) {
                     }
                 }
             }
-            Text("nuumma 0.5.0", color = NumaMuted)
+            Text("numa 0.5.1", color = NumaMuted)
         }
     }
     scanned?.let { value ->

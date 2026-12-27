@@ -19,4 +19,4 @@ cert=$(apksigner verify --print-certs "$apk" | awk '/certificate SHA-256 digest:
 [[ -z $(git status --porcelain) ]] || exit 1
 git push origin HEAD:main
 commit=$(git rev-parse HEAD)
-gh release create "$tag" "$apk#nuumma Android preview APK" --repo "$repo" --target "$commit" --prerelease --title "nuumma $tag" --notes "$(git log -1 --format=%s)"
+gh release create "$tag" "$apk#numa Android preview APK" --repo "$repo" --target "$commit" --prerelease --title "numa $tag" --notes "$(git log -1 --format=%s)"

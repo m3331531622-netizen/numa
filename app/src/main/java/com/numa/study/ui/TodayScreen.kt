@@ -232,7 +232,7 @@ private fun UsagePermissionCard(
                 color = NumaInk,
                 style = MaterialTheme.typography.titleLarge,
             )
-            Info("允许使用情况访问后，nuumma会读取应用的前台事件。")
+            Info("允许使用情况访问后，numa会读取应用的前台事件。")
             Button(
                 onClick = onOpenSettings,
                 modifier = Modifier

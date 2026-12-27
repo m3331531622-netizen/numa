@@ -92,7 +92,7 @@ class ReportWorker(context: Context, params: WorkerParameters): CoroutineWorker(
             if (manager.areNotificationsEnabled() && manager.getNotificationChannel(channel).importance != NotificationManager.IMPORTANCE_NONE) {
                 manager.notify(id,Notification.Builder(ctx,channel)
                     .setSmallIcon(android.R.drawable.ic_menu_recent_history)
-                    .setContentTitle("nuumma · ${range.title(date)}")
+                    .setContentTitle("numa · ${range.title(date)}")
                     .setContentText(report.lines(range).first()).setStyle(Notification.BigTextStyle().bigText(text))
                     .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).setContentIntent(tap).build())
             } else prefs.edit().putLong("$range.pending",due).apply()

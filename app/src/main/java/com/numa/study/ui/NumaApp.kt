@@ -299,20 +299,6 @@ private fun NumaRail(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = NumaRed,
-            modifier = Modifier.padding(bottom = 20.dp),
-        ) {
-            Text(
-                text = "n",
-                color = Color.White,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 15.dp, vertical = 12.dp),
-            )
-        }
-
         NumaDestination.entries.forEach { destination ->
             val active = selected == destination
             Surface(
