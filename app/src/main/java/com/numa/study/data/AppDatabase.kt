@@ -9,15 +9,17 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
+        Removed::class,
         NoteEntity::class,
         CategoryEntity::class,
         UsageIntervalEntity::class,
         ActivityRecordEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
+    abstract fun removedDao(): RemovedDao
     abstract fun noteDao(): NoteDao
     abstract fun categoryDao(): CategoryDao
     abstract fun usageIntervalDao(): UsageIntervalDao
@@ -39,6 +41,11 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_2_3,
                         MIGRATION_3_4,
                         MIGRATION_4_5,
+                        object : Migration(5, 6) {
+                            override fun migrate(db: SupportSQLiteDatabase) {
+                                db.execSQL("CREATE TABLE IF NOT EXISTS removed (kind TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(kind, id))")
+                            }
+                        },
                     )
                     .build()
                     .also { instance = it }

@@ -99,7 +99,12 @@ class NumaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deleteNote(id: String) {
-        viewModelScope.launch { noteDao.delete(id) }
+        viewModelScope.launch {
+            database.withTransaction {
+                database.removedDao().add(com.numa.study.data.Removed("note", id))
+                noteDao.delete(id)
+            }
+        }
     }
 
     fun annotateUsage(
@@ -135,7 +140,12 @@ class NumaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deleteActivity(id: String) {
-        viewModelScope.launch { activityDao.delete(id) }
+        viewModelScope.launch {
+            database.withTransaction {
+                database.removedDao().add(com.numa.study.data.Removed("activity", id))
+                activityDao.delete(id)
+            }
+        }
     }
 
     fun refreshUsage() {

@@ -14,8 +14,8 @@ android {
         applicationId = "com.numa.study"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -58,6 +58,9 @@ ksp {
 }
 
 dependencies {
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     val composeBom = platform("androidx.compose:compose-bom:2025.08.01")
 
     implementation(composeBom)

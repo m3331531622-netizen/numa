@@ -54,6 +54,7 @@ private enum class TimeRange(val label: String) {
 
 @Composable
 fun TimeScreen(
+    notes: List<com.numa.study.data.NoteEntity>,
     usage: List<UsageIntervalEntity>,
     activities: List<ActivityRecordEntity>,
     usageAccessGranted: Boolean,
@@ -131,6 +132,7 @@ fun TimeScreen(
                     }
                 }
             }
+            item { InsightsCard(usage, activities, notes) }
             if (!usageAccessGranted && usage.isEmpty()) {
                 item {
                     PermissionCard(
@@ -170,7 +172,6 @@ fun TimeScreen(
                     )
                 }
             }
-            item { Column { TransferButtons() } }
             item { MetricExplanation() }
         }
     }

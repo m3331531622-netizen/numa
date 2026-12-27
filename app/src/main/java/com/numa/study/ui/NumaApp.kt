@@ -58,6 +58,7 @@ enum class NumaDestination(
     Today("今天", "今"),
     Time("时间", "时"),
     Knowledge("知识", "知"),
+    Preferences("设置", "设"),
 }
 
 @Composable
@@ -213,6 +214,7 @@ private fun ScreenContent(
         )
 
         NumaDestination.Time -> TimeScreen(
+            notes = notes,
             usage = allUsage,
             usageAccessGranted = usageAccessGranted,
             isRefreshingUsage = isRefreshingUsage,
@@ -225,6 +227,7 @@ private fun ScreenContent(
             modifier = modifier,
         )
 
+        NumaDestination.Preferences -> SettingsScreen(modifier)
         NumaDestination.Knowledge -> KnowledgeScreen(
             notes = notes,
             categories = categories,

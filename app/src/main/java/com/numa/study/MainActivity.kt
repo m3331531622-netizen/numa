@@ -11,6 +11,15 @@ import com.numa.study.ui.NumaViewModel
 import com.numa.study.ui.theme.NumaTheme
 
 class MainActivity : ComponentActivity() {
+    override fun onStart() {
+        super.onStart()
+        com.numa.study.ui.LanSync.get(this).start()
+    }
+
+    override fun onStop() {
+        com.numa.study.ui.LanSync.get(this).stop()
+        super.onStop()
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         UsageSyncWorker.schedule(applicationContext)
